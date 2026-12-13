@@ -7,12 +7,11 @@ export const portfolio = {
     { title: 'Centra', description: 'the no-bullshit CMS for developers', href: 'https://github.com/cheetahbyte/centra', year: '2026' },
   ],
   stack: [
-    { label: 'Next.js', href: 'https://nextjs.org/' },
+    { label: 'TanStack', href: 'https://tanstack.com/' },
     { label: 'Go', href: 'https://go.dev/' },
     { label: 'PostgreSQL', href: 'https://www.postgresql.org/' },
     { label: 'React', href: 'https://react.dev/' },
-    { label: 'Typescript', href: 'https://www.typescriptlang.org/' },
-    { label: 'Tanstack (Start)', href: 'https://tanstack.com/start' },
+    { label: 'TypeScript', href: 'https://www.typescriptlang.org/' },
     { label: 'K8s', href: 'https://kubernetes.io/' },
   ],
   elsewhere: [

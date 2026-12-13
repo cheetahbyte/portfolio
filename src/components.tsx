@@ -1,6 +1,7 @@
 import { For, Show, onCleanup, onMount, type JSX } from "solid-js";
 import { Link } from "@tanstack/solid-router";
-import { portfolio, thoughts } from "./data";
+import { portfolio } from "./data";
+import { FooterClock } from "./footer-clock";
 
 export function GenericSection(props: {
   title: string;
@@ -43,40 +44,6 @@ export function WorkList() {
   );
 }
 
-export function ThoughtList(props: { all?: boolean }) {
-  return (
-    <ul class={props.all ? "" : "text-[0.9375rem] leading-[1.8]"}>
-      <For each={props.all ? thoughts : portfolioThoughts}>
-        {(thought) => (
-          <li class={props.all ? "border-t border-line last:border-b" : ""}>
-            <Link
-              class={props.all ? "grid grid-cols-[1.2fr_1.6fr_auto_auto] items-baseline gap-8 px-3 py-2.5 text-sm no-underline transition-colors duration-150 hover:bg-hover max-sm:grid-cols-[1fr_auto] max-sm:gap-3" : ""}
-              to="/thoughts/$thoughtId"
-              params={{ thoughtId: thought.id }}
-            >
-              <strong class="font-semibold">{thought.title}</strong>
-              <span class="text-muted"><Show when={!props.all}> — </Show>{thought.description}</span>
-              <Show when={props.all}>
-                <span class="whitespace-nowrap text-xs text-faint tabular-nums max-sm:hidden">{thought.readTime} min</span>
-                <time class="whitespace-nowrap text-xs text-faint tabular-nums">{formatDate(thought.date)}</time>
-              </Show>
-            </Link>
-          </li>
-        )}
-      </For>
-    </ul>
-  );
-}
-
-const portfolioThoughts = thoughts.slice(0, 3);
-export function formatDate(date: string) {
-  return new Date(`${date}T00:00:00`).toLocaleDateString("en-US", {
-    month: "short",
-    year: "numeric",
-  });
-}
-
-// Text comes from a data attribute via CSS so it stays out of the link's text and accessible name.
 export function MarginNote(props: { text: string }) {
   let host!: HTMLSpanElement;
   onMount(() => {
@@ -136,6 +103,18 @@ export function Signature() {
   );
 }
 
+export function PageHeader(props: { title: string; children?: JSX.Element }) {
+  return (
+    <header class="page-header">
+      <Link to="/">← Home</Link>
+      <div>
+        <h1>{props.title}</h1>
+        {props.children}
+      </div>
+    </header>
+  );
+}
+
 export function SiteShell(props: { children: JSX.Element }) {
   return (
     <div class="site-shell">
@@ -144,10 +123,11 @@ export function SiteShell(props: { children: JSX.Element }) {
         {props.children}
       </main>
       <footer id="footer" class="page-column site-footer">
+        <FooterClock />
         <Link to="/">Leonhard Breuer</Link>
         <nav aria-label="Site">
-          <Link to="/thoughts">Thoughts</Link>
           <Link to="/legal">Legal</Link>
+          <Link to="/privacy-policy">Privacy</Link>
         </nav>
       </footer>
     </div>

@@ -1,71 +1,72 @@
 import { createFileRoute, Link } from "@tanstack/solid-router";
 import { For, Show } from "solid-js";
-import { formatDate, MarginNote, Signature } from "../components";
+import { Signature } from "../components";
 import { portfolio, thoughts } from "../data";
 import { InlineIcon } from "../icons";
 
-export const Route = createFileRoute("/")({ component: Home });
+export const Route = createFileRoute("/")({ component: PersonalNote });
 
-const latestThoughts = thoughts.slice(0, 3);
+const [email, ...socials] = portfolio.elsewhere;
 
-function Home() {
+function PersonalNote() {
   return (
-    <>
-      <article class="letter" aria-label="About Leonhard Breuer">
-        <p id="intro">
-          <strong class="icon-label"><InlineIcon name="Wave" />{portfolio.name}.</strong> {portfolio.description.join(" ")}.
-        </p>
-        <p id="work">
-          My side projects are{" "}
+    <article class="page-layout personal-note">
+      <header>
+        <Signature />
+        <div>
+          <h1 class="text-fg">Hi, I’m <span class="font-semibold">Leo</span>nhard.</h1>
+          <p class="mt-5 text-pretty">I study computer science in Germany. Between classes, I build small tools for the web and Mac.</p>
+        </div>
+      </header>
+      <section>
+        <h2>I make</h2>
+        <ul class="space-y-2">
           <For each={portfolio.works}>
-            {(work, i) => (
-              <>
-                {i() === 0 ? "" : i() === portfolio.works.length - 1 ? ", and " : ", "}
-                <a href={work.href} target="_blank" rel="noreferrer"><MarginNote text={`${new URL(work.href).host}${new URL(work.href).pathname.replace(/\/$/, "")} · ${work.year}`} />{work.title}</a>
-                {", "}{work.description}
-              </>
+            {work => (
+              <li><a href={work.href}>{work.title}</a> — {work.description}</li>
             )}
-          </For>.
-        </p>
-        <Show when={latestThoughts.length > 0}>
-          <p id="thoughts">
-            Lately I wrote{" "}
-            <For each={latestThoughts}>
-              {(thought, i) => (
-                <>
-                  {i() === 0 ? "" : i() < latestThoughts.length - 1 ? ", " : latestThoughts.length === 2 ? " and " : ", and "}
-                  <Link to="/thoughts/$thoughtId" params={{ thoughtId: thought.id }}><MarginNote text={`${formatDate(thought.date)} · ${thought.readTime} min read`} />{thought.title}</Link>
-                </>
+          </For>
+        </ul>
+      </section>
+      <section>
+        <h2>I use</h2>
+        <div class="flex flex-wrap gap-x-5 gap-y-2">
+          <For each={portfolio.stack}>
+            {item => <a class="icon-label" href={item.href}><InlineIcon name={item.label} />{item.label}</a>}
+          </For>
+        </div>
+      </section>
+      <Show when={thoughts.length > 0}>
+        <section>
+          <h2>I wrote</h2>
+          <ul class="space-y-2">
+            <For each={thoughts}>
+              {post => (
+                <li>
+                  <Link to="/thoughts/$thoughtId" params={{ thoughtId: post.id }}>{post.title}</Link>
+                </li>
               )}
             </For>
-            . More in <Link to="/thoughts">thoughts</Link>.
-          </p>
-        </Show>
-        <p id="stack">
-          I build with{" "}
-          <For each={portfolio.stack}>
-            {(item, i) => (
-              <>
-                {i() === 0 ? "" : i() === portfolio.stack.length - 1 ? ", and " : ", "}
-                <a class="icon-label" href={item.href} target="_blank" rel="noreferrer"><InlineIcon name={item.label} />{item.label}</a>
-              </>
-            )}
-          </For>.
-        </p>
-        <p id="elsewhere">
-          You can find me on{" "}
-          <For each={portfolio.elsewhere.filter((link) => link.label !== "Email")}>
-            {(link, i) => (
-              <>
-                {i() === 0 ? "" : i() === portfolio.elsewhere.length - 2 ? ", or " : ", "}
-                <a class="icon-label" href={link.href} target="_blank" rel="noreferrer"><InlineIcon name={link.label} />{link.label}</a>
-              </>
-            )}
-          </For>.
-          <br />Or <a class="icon-label" href={portfolio.elsewhere[0].href}><InlineIcon name="Email" />write a mail</a>.
-        </p>
-      </article>
-      <Signature />
-    </>
+          </ul>
+        </section>
+      </Show>
+      <section>
+        <h2>AI of choice</h2>
+        <ul class="flex flex-wrap gap-x-2 gap-y-2 text-fg">
+          <li class="icon-label"><InlineIcon name="OpenAI" />GPT 6.3 Astra</li>
+          <li class="icon-label"><span aria-hidden="true" class="text-muted">&gt;</span><InlineIcon name="Gemini" />Gemini 4 Neon</li>
+          <li class="icon-label"><span aria-hidden="true" class="text-muted">&gt;</span><InlineIcon name="Claude" />Opus 5.5</li>
+        </ul>
+      </section>
+      <section>
+        <h2>Say hi</h2>
+        <div>
+          <a href={email.href}>{email.href.slice(7)}</a>
+          <nav aria-label="Social profiles" class="mt-2 flex flex-wrap gap-x-5 gap-y-2">
+            <For each={socials}>{link => <a href={link.href}>{link.label}</a>}</For>
+          </nav>
+        </div>
+      </section>
+    </article>
   );
 }

@@ -12,7 +12,6 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as LegalRouteImport } from './routes/legal'
 import { Route as PrivacyPolicyRouteImport } from './routes/privacy-policy'
-import { Route as ThoughtsIndexRouteImport } from './routes/thoughts.index'
 import { Route as ThoughtsThoughtIdRouteImport } from './routes/thoughts_.$thoughtId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -30,11 +29,6 @@ const PrivacyPolicyRoute = PrivacyPolicyRouteImport.update({
   path: '/privacy-policy',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ThoughtsIndexRoute = ThoughtsIndexRouteImport.update({
-  id: '/thoughts/',
-  path: '/thoughts/',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ThoughtsThoughtIdRoute = ThoughtsThoughtIdRouteImport.update({
   id: '/thoughts_/$thoughtId',
   path: '/thoughts/$thoughtId',
@@ -46,14 +40,12 @@ export interface FileRoutesByFullPath {
   '/legal': typeof LegalRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/thoughts/$thoughtId': typeof ThoughtsThoughtIdRoute
-  '/thoughts/': typeof ThoughtsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/legal': typeof LegalRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/thoughts/$thoughtId': typeof ThoughtsThoughtIdRoute
-  '/thoughts': typeof ThoughtsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -61,21 +53,13 @@ export interface FileRoutesById {
   '/legal': typeof LegalRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/thoughts_/$thoughtId': typeof ThoughtsThoughtIdRoute
-  '/thoughts/': typeof ThoughtsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths:
-    '/' | '/legal' | '/privacy-policy' | '/thoughts/$thoughtId' | '/thoughts/'
+  fullPaths: '/' | '/legal' | '/privacy-policy' | '/thoughts/$thoughtId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/legal' | '/privacy-policy' | '/thoughts/$thoughtId' | '/thoughts'
-  id:
-    | '__root__'
-    | '/'
-    | '/legal'
-    | '/privacy-policy'
-    | '/thoughts_/$thoughtId'
-    | '/thoughts/'
+  to: '/' | '/legal' | '/privacy-policy' | '/thoughts/$thoughtId'
+  id: '__root__' | '/' | '/legal' | '/privacy-policy' | '/thoughts_/$thoughtId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -83,7 +67,6 @@ export interface RootRouteChildren {
   LegalRoute: typeof LegalRoute
   PrivacyPolicyRoute: typeof PrivacyPolicyRoute
   ThoughtsThoughtIdRoute: typeof ThoughtsThoughtIdRoute
-  ThoughtsIndexRoute: typeof ThoughtsIndexRoute
 }
 
 declare module '@tanstack/solid-router' {
@@ -109,13 +92,6 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof PrivacyPolicyRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/thoughts/': {
-      id: '/thoughts/'
-      path: '/thoughts'
-      fullPath: '/thoughts/'
-      preLoaderRoute: typeof ThoughtsIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/thoughts_/$thoughtId': {
       id: '/thoughts_/$thoughtId'
       path: '/thoughts/$thoughtId'
@@ -131,7 +107,6 @@ const rootRouteChildren: RootRouteChildren = {
   LegalRoute: LegalRoute,
   PrivacyPolicyRoute: PrivacyPolicyRoute,
   ThoughtsThoughtIdRoute: ThoughtsThoughtIdRoute,
-  ThoughtsIndexRoute: ThoughtsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
