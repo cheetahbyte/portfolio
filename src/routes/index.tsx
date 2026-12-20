@@ -55,7 +55,6 @@ function PersonalNote() {
         <ul class="flex flex-wrap gap-x-2 gap-y-2 text-fg">
           <li class="icon-label"><InlineIcon name="OpenAI" />GPT 6.3 Astra</li>
           <li class="icon-label"><span aria-hidden="true" class="text-muted">&gt;</span><InlineIcon name="Gemini" />Gemini 4 Neon</li>
-          <li class="icon-label"><span aria-hidden="true" class="text-muted">&gt;</span><InlineIcon name="Claude" />Opus 5.5</li>
         </ul>
       </section>
       <section>
