@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Liquid glass in SVG | Leonhard Breuer</title>
+<meta name="description" content="A liquid glass effect in pure SVG, optimised from an SVG filter demo.">
+<style>html,body{margin:0;height:100%;background:#fff;overflow:hidden}body>svg{display:block;width:100vw;height:100vh}a{position:fixed;right:12px;bottom:10px;padding:4px 8px;border-radius:6px;background:#0009;color:#fff;font:12px/1.4 system-ui,sans-serif;text-decoration:none}a:hover{text-decoration:underline}</style>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 750 500" preserveAspectRatio="xMidYMid slice">
+  <style>
+    .glass rect { width: 90px; height: 90px; y: 200px; fill: #fff; rx: auto; ry: 0; transition: ry 1s; }
+    .glass rect:hover { ry: 55px; }
+  </style>
+  <defs>
+    <image id="loop" href="/lab/liquid-glass/lizard.jpg" width="750" height="500" preserveAspectRatio="xMidYMid slice"/>
+    <!-- Browsers re-run a filter result's whole chain each time it is reused, so each stage is its own group.
+         Stages pass data in colour channels: R and G carry the slopes, B the soft shape.
+         The blurred photo sits 420 units lower in the same group; feImage was slow in Chromium. -->
+    <filter id="shape" filterUnits="userSpaceOnUse" x="128" y="68" width="496" height="352" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="12"/>
+      <feComponentTransfer><feFuncA type="linear" slope="200" intercept="-100"/></feComponentTransfer>
+      <feGaussianBlur stdDeviation="4"/>
+    </filter>
+    <filter id="height" filterUnits="userSpaceOnUse" x="128" y="68" width="496" height="352" color-interpolation-filters="sRGB">
+      <feColorMatrix in="SourceGraphic" values="0 0 0 0 0  0 0 0 0 0  0 0 0 1 0  0 0 0 0 1" result="soft"/>
+      <feComponentTransfer in="SourceGraphic"><feFuncA type="linear" slope="30" intercept="-12.64"/></feComponentTransfer>
+      <feGaussianBlur stdDeviation="6"/>
+      <feColorMatrix values="0 0 0 1 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0 1"/>
+      <feComposite in2="soft" operator="arithmetic" k2="1" k3="1"/>
+    </filter>
+    <filter id="slope" filterUnits="userSpaceOnUse" x="128" y="68" width="496" height="352" color-interpolation-filters="sRGB">
+      <feColorMatrix in="SourceGraphic" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 0 1" result="soft"/>
+      <feConvolveMatrix in="SourceGraphic" order="3" kernelMatrix="1 0 -1 2 0 -2 1 0 -1" divisor=".5" bias=".5" preserveAlpha="true"/>
+      <feColorMatrix values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0 1" result="slopeX"/>
+      <feConvolveMatrix in="SourceGraphic" order="3" kernelMatrix="1 2 1 0 0 0 -1 -2 -1" divisor=".5" bias=".5" preserveAlpha="true"/>
+      <feColorMatrix values="0 0 0 0 0  1 0 0 0 0  0 0 0 0 0  0 0 0 0 1"/>
+      <feComposite in2="slopeX" operator="arithmetic" k2="1" k3="1"/>
+      <feGaussianBlur stdDeviation="2"/>
+      <feComposite in2="soft" operator="arithmetic" k2="1" k3="1"/>
+    </filter>
+    <filter id="glass" filterUnits="userSpaceOnUse" x="85" y="25" width="582" height="858" color-interpolation-filters="sRGB">
+      <feColorMatrix x="128" y="68" width="496" height="352" in="SourceGraphic" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 30 0 -12.64" result="mask"/>
+      <feColorMatrix x="128" y="68" width="496" height="352" in="SourceGraphic" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 30 0 -8.8" result="grown"/>
+      <feColorMatrix x="128" y="68" width="496" height="352" in="SourceGraphic" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 30 0 -5.2"/>
+      <feOffset dx="3" dy="3"/>
+      <feGaussianBlur stdDeviation="12" result="grownWide"/>
+      <feComposite in="mask" in2="grownWide" operator="arithmetic" k2=".29" k3="-.5" result="glow"/>
+      <feGaussianBlur in="mask" stdDeviation="6" result="mask6"/>
+      <feComposite in="mask" in2="mask6" operator="arithmetic" k2=".095" k3="-.095" result="haze"/>
+      <feOffset in="grown" dx="-2" dy="-2"/>
+      <feGaussianBlur stdDeviation="2" result="grownLow"/>
+      <feComposite in="mask" in2="grownLow" operator="arithmetic" k2=".9" k3="-1"/>
+      <feColorMatrix values="0 0 0 0 .702  0 0 0 0 .702  0 0 0 0 .702  0 0 0 1 0" result="rimLow"/>
+      <feOffset in="grown" dx="2" dy="2"/>
+      <feGaussianBlur stdDeviation="1" result="grownHigh"/>
+      <feComposite in="mask" in2="grownHigh" operator="arithmetic" k2=".44" k3="-.44" result="rimHigh"/>
+
+      <feOffset x="85" y="25" width="582" height="438" in="SourceGraphic" dy="-420" result="photo"/>
+      <feDisplacementMap in="photo" in2="SourceGraphic" scale="85" xChannelSelector="R" yChannelSelector="G"/>
+      <feColorMatrix values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0 1" result="red"/>
+      <feDisplacementMap in="photo" in2="SourceGraphic" scale="80" xChannelSelector="R" yChannelSelector="G"/>
+      <feColorMatrix values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 0 1" result="green"/>
+      <feDisplacementMap in="photo" in2="SourceGraphic" scale="75" xChannelSelector="R" yChannelSelector="G"/>
+      <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 0 1"/>
+      <feComposite in2="green" operator="arithmetic" k2="1" k3="1"/>
+      <feComposite in2="red" operator="arithmetic" k2="1" k3="1" result="refraction"/>
+
+      <feFlood flood-color="#fff" flood-opacity=".07" result="tint"/>
+      <feMerge>
+        <feMergeNode in="refraction"/>
+        <feMergeNode in="tint"/>
+        <feMergeNode in="haze"/>
+        <feMergeNode in="rimLow"/>
+        <feMergeNode in="rimHigh"/>
+        <feMergeNode in="glow"/>
+      </feMerge>
+      <feComposite in2="mask" operator="in" result="lit"/>
+      <feColorMatrix x="128" y="68" width="496" height="352" in="SourceGraphic" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 30 0 -12.64"/>
+      <feGaussianBlur stdDeviation="11"/>
+      <feComponentTransfer result="shadow"><feFuncA type="linear" slope=".4638"/></feComponentTransfer>
+      <feMerge><feMergeNode in="shadow"/><feMergeNode in="lit"/></feMerge>
+    </filter>
+    <clipPath id="window"><rect x="85" y="445" width="582" height="438"/></clipPath>
+  </defs>
+
+  <g>
+    <use href="#loop"/>
+    <image href="/lab/liquid-glass/plant.jpg" width="750" height="500" y="500"/>
+    <image href="/lab/liquid-glass/city.jpg" width="750" height="500" y="999.806"/>
+    <image href="/lab/liquid-glass/forest.jpg" width="750" height="562.117" y="1436.33"/>
+    <use href="#loop" y="1931"/>
+    <animateTransform attributeName="transform" type="translate" values="0 0;0 -1931" dur="30s" repeatCount="indefinite"/>
+  </g>
+  <g filter="url(#glass)">
+  <g clip-path="url(#window)" pointer-events="none">
+    <image href="/lab/liquid-glass-svg/blurred.jpg" y="420" width="750" height="2420" preserveAspectRatio="none">
+      <animateTransform attributeName="transform" type="translate" values="0 0;0 -1931" dur="30s" repeatCount="indefinite"/>
+    </image>
+  </g>
+  <g filter="url(#slope)"><g filter="url(#height)"><g class="glass" filter="url(#shape)">
+    <rect x="194.275">
+      <animateTransform attributeName="transform" type="translate" values="0 -70;0 70;0 -70" dur="5s" keyTimes="0;0.5;1" calcMode="spline" keySplines=".42 0 .58 1;.42 0 .58 1" repeatCount="indefinite"/>
+    </rect>
+    <rect x="260.435">
+      <animateTransform attributeName="transform" type="translate" values="0 -70;0 70;0 -70" dur="4.8s" keyTimes="0;0.5;1" calcMode="spline" keySplines=".42 0 .58 1;.42 0 .58 1" repeatCount="indefinite"/>
+    </rect>
+    <rect x="327.014">
+      <animateTransform attributeName="transform" type="translate" values="0 -70;0 70;0 -70" dur="4.6s" keyTimes="0;0.5;1" calcMode="spline" keySplines=".42 0 .58 1;.42 0 .58 1" repeatCount="indefinite"/>
+    </rect>
+    <rect x="396.943">
+      <animateTransform attributeName="transform" type="translate" values="0 -70;0 70;0 -70" dur="4.4s" keyTimes="0;0.50505;1" calcMode="spline" keySplines=".42 0 .58 1;.42 0 .58 1" repeatCount="indefinite"/>
+    </rect>
+    <rect x="464.784">
+      <animateTransform attributeName="transform" type="translate" values="0 -70;0 70;0 -70" dur="4.2s" keyTimes="0;0.5;1" calcMode="spline" keySplines=".42 0 .58 1;.42 0 .58 1" repeatCount="indefinite"/>
+    </rect>
+  </g></g></g></g>
+</svg>
+<a href="https://lab.cubiq.dev/liquid.svg">Optimised version of the SVG original by cubiq</a>
+</html>
