@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Liquid glass | Leonhard Breuer</title>
+<meta name="description" content="A liquid glass effect in WebGL2, ported from an SVG filter demo.">
+<style>html,body{margin:0;height:100%;background:#fff;overflow:hidden}canvas{display:block;width:100vw;height:100vh}a{position:fixed;right:12px;bottom:10px;padding:4px 8px;border-radius:6px;background:#0009;color:#fff;font:12px/1.4 system-ui,sans-serif;text-decoration:none}a:hover{text-decoration:underline}</style>
+<canvas></canvas>
+<a href="https://lab.cubiq.dev/liquid.svg">WebGL port of the SVG original by cubiq</a>
+<script type="module">
+const IMAGES = ['lizard', 'plant', 'city', 'forest'].map(name => `/lab/liquid-glass/${name}.jpg`);
+const LAYOUT = [[0, 500], [500, 500], [999.806, 499.96], [1436.33, 562.117]];
+const LOOP = 1931, STRIP_W = 2560;
+const RX = 128, RY = 68, RW = 496, RH = 352;
+const GLASS = [[194.275, 5, .5], [260.435, 4.8, .5], [327.014, 4.6, .5], [396.943, 4.4, .50505], [464.784, 4.2, .5]];
+
+const canvas = document.querySelector('canvas');
+const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'low-power' });
+if (!gl) { document.body.textContent = 'This demo needs WebGL2.'; throw new Error('WebGL2 unavailable'); }
+canvas.addEventListener('webglcontextlost', e => e.preventDefault());
+canvas.addEventListener('webglcontextrestored', () => location.reload());
+
+const program = body => {
+  const p = gl.createProgram();
+  for (const [type, src] of [
+    [gl.VERTEX_SHADER, `#version 300 es
+void main(){gl_Position=vec4(vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.-1.,0,1);}`],
+    [gl.FRAGMENT_SHADER, `#version 300 es
+precision highp float;
+uniform sampler2D a,b,c,d,e,f;
+out vec4 o;
+#define P ivec2(gl_FragCoord.xy)
+${body}`]]) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    gl.attachShader(p, s);
+  }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  gl.useProgram(p);
+  [...'abcdef'].forEach((n, i) => gl.uniform1i(gl.getUniformLocation(p, n), i));
+  return { p, u: n => gl.getUniformLocation(p, n) };
+};
+
+const target = (w, h, format, wrap = gl.CLAMP_TO_EDGE) => {
+  const tex = gl.createTexture(), fb = gl.createFramebuffer();
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texStorage2D(gl.TEXTURE_2D, format === 'mips' ? Math.floor(Math.log2(Math.max(w, h))) + 1 : 1, format === 'mips' ? gl.RGBA8 : format ?? gl.RGBA8, w, h);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, format === 'mips' ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  return { tex, fb, w, h };
+};
+
+const draw = (prog, dst, ...src) => {
+  gl.useProgram(prog.p);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.fb : null);
+  gl.viewport(0, 0, dst ? dst.w : canvas.width, dst ? dst.h : canvas.height);
+  src.forEach((s, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, s.tex); });
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+};
+
+const gauss = (sigma, r) => {
+  const w = Array.from({ length: 2 * r + 1 }, (_, i) => Math.exp(-((i - r) ** 2) / (2 * sigma * sigma)));
+  const sum = w.reduce((x, y) => x + y);
+  return w.map(x => x / sum);
+};
+const blur = (dir, sigmas, pre = 'v') => {
+  const max = Math.max(...sigmas), r = Math.ceil(max * 3);
+  const ks = sigmas.map(s => gauss(s, r));
+  while (ks.length < 4) ks.push(ks[ks.length - 1]);
+  let body = '';
+  const step = max > 8 ? 2 : 1;
+  for (let i = 0; i <= 2 * r; i += step) {
+    const k = ks.map(w => w[i] + (step === 2 ? w[i + 1] ?? 0 : 0));
+    if (Math.max(...k) < 1e-5) continue;
+    const at = i - r + (step === 2 ? .5 : 0);
+    body += `v=texture(a,(gl_FragCoord.xy+vec2(${dir ? '0.' : at.toFixed(1)},${dir ? at.toFixed(1) : '0.'}))/s);t+=${pre}*vec4(${k.map(x => x.toFixed(7))});\n`;
+  }
+  return program(`#define SAT(x) clamp(x,0.,1.)
+vec4 mask(vec4 v){float m=SAT(v.r*21.96-9.33);return vec4(1.-(1.-m)*(1.-m));}
+void main(){vec2 s=vec2(textureSize(a,0));vec4 v,t=vec4(0);${body}o=t;}`);
+};
+const dilate = (dir, pre) => program(`
+float m(vec4 v){float m=clamp(v.r*21.96-9.33,0.,1.);return 1.-(1.-m)*(1.-m);}
+void main(){vec4 r=vec4(0);ivec2 hi=textureSize(a,0)-1;
+for(int i=-3;i<=3;i++){vec4 v=texelFetch(a,clamp(P+${dir ? 'ivec2(0,i)' : 'ivec2(i,0)'},ivec2(0),hi),0);${pre}
+r.g=max(r.g,v.g);if(abs(i)<=2)r.b=max(r.b,v.b);if(i==0)r.r=v.r;}
+o=vec4(r.rgb,r.b);}`);
+
+const shapes = program(`uniform vec3 q[5];
+void main(){vec2 p=gl_FragCoord.xy+vec2(${RX},${RY});float k=0.;
+for(int i=0;i<5;i++){vec2 d=abs(p-q[i].xy)-45.+q[i].z;
+k=max(k,clamp(.5-(length(max(d,0.))+min(max(d.x,d.y),0.)-q[i].z),0.,1.));}
+o=vec4(k);}`);
+const wide = [blur(0, [12]), blur(1, [12])];
+const edge = [blur(0, [4], 'clamp((v-.5)*30.+.5,0.,1.)'), blur(1, [4])];
+const grow = [dilate(0, 'v=vec4(m(v));'), dilate(1, '')];
+const fine = [blur(0, [6, 6, 1, 2]), blur(1, [6, 6, 1, 2])];
+const soft = [blur(0, [11, 12]), blur(1, [11, 12])];
+// Chromium runs feConvolveMatrix in device pixels, so its gain in viewBox units is 2 / scale.
+const slope = program(`uniform float gain;float g(int x,int y){return texelFetch(a,clamp(P+ivec2(x,y),ivec2(0),textureSize(a,0)-1),0).r;}
+void main(){float p=g(-1,-1),q=g(1,-1),r=g(-1,1),s=g(1,1);
+o=vec4(clamp(vec2(q+2.*g(1,0)+s-p-2.*g(-1,0)-r,r+2.*g(0,1)+s-p-2.*g(0,-1)-q)*gain+.5,0.,1.),0,1);}`);
+const smoothSlope = [blur(0, [2]), blur(1, [2])];
+
+const final = program(`uniform vec3 view;uniform float height,scroll;
+#define SAT(x) clamp(x,0.,1.)
+vec2 strip(vec2 u){return vec2(u.x/750.,(u.y+scroll)/${LOOP}.);}
+void main(){
+vec2 u=(vec2(gl_FragCoord.x,height-gl_FragCoord.y)-view.xy)/view.z;
+vec3 bg=texture(a,strip(u)).rgb;
+vec2 r=(u-vec2(${RX},${RY}))/vec2(${RW},${RH});
+if(any(lessThan(r,vec2(0)))||any(greaterThan(r,vec2(1)))){o=vec4(bg,1);return;}
+float m=SAT(texture(c,r).r*21.96-9.33);m=1.-(1.-m)*(1.-m);
+vec4 s=texture(f,r);
+bg*=1.-s.r*.4638;
+if(m>0.){
+vec2 k=mix(vec2(.50196),texture(d,r).rg,m)-.5;
+vec3 g=vec3(textureLod(b,strip(u+85.*k),0.).r,textureLod(b,strip(u+80.*k),0.).g,textureLod(b,strip(u+75.*k),0.).b);
+vec4 n=texture(e,r);
+g=mix(g,vec3(1),.07);
+g=mix(g,vec3(.94902),.1*SAT(m-n.r));
+g=mix(g,vec3(.701961),SAT(.9*m-texture(e,r+vec2(2)/vec2(${RW},${RH})).a));
+g=mix(g,g+.403922*(1.-g),SAT(1.09*SAT(min(1.74*m,1.)-texture(e,r-vec2(2)/vec2(${RW},${RH})).b)));
+g=mix(g,vec3(1),.5*SAT(.58*m-texture(f,r-vec2(3)/vec2(${RW},${RH})).g));
+bg=mix(bg,g,m);}
+o=vec4(bg,1);}`);
+
+const precise = gl.getExtension('EXT_color_buffer_float') ? gl.RGBA16F : gl.RGBA8;
+const T = Object.fromEntries(['x', 'y', 'shape', 'edge', 'fine', 'soft', 'slope'].map(k => [k, target(RW, RH, precise)]));
+const pair = ([h, v], src, dst) => { draw(h, T.x, src); draw(v, dst, T.x); };
+
+const stripW = Math.min(STRIP_W, Math.floor(gl.getParameter(gl.MAX_TEXTURE_SIZE) * 750 / LOOP));
+const strip = target(stripW, Math.round(stripW * LOOP / 750), 'mips', gl.REPEAT);
+const place = program(`uniform vec2 box;void main(){vec2 p=gl_FragCoord.xy/${(stripW / 750).toFixed(6)};float v=(p.y-box.x)/box.y;if(v<0.||v>1.)discard;o=vec4(texture(a,vec2(p.x/750.,v)).rgb,1);}`);
+const loaded = await Promise.all(IMAGES.map(async src => { const i = new Image(); i.src = src; await i.decode(); return i; }));
+loaded.forEach((image, i) => {
+  const t = target(image.naturalWidth, image.naturalHeight, 'mips');
+  gl.bindTexture(gl.TEXTURE_2D, t.tex);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, image);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.useProgram(place.p);
+  gl.uniform2f(place.u('box'), ...LAYOUT[i]);
+  draw(place, strip, t);
+  gl.deleteTexture(t.tex);
+  gl.deleteFramebuffer(t.fb);
+});
+gl.activeTexture(gl.TEXTURE0);
+gl.bindTexture(gl.TEXTURE_2D, strip.tex);
+gl.generateMipmap(gl.TEXTURE_2D);
+const bw = 1125, bh = Math.round(bw * LOOP / 750), half = target(bw, bh, gl.RGBA8, gl.REPEAT), blurred = target(bw, bh, gl.RGBA8, gl.REPEAT);
+draw(program(`void main(){o=texture(a,gl_FragCoord.xy/vec2(${bw},${bh}));}`), blurred, strip);
+draw(blur(0, [1.5]), half, blurred);
+draw(blur(1, [1.5]), blurred, half);
+
+const bezier = (x, x1, y1, x2, y2) => {
+  let lo = 0, hi = 1, t = x;
+  const at = (p, q) => 3 * (1 - t) ** 2 * t * p + 3 * (1 - t) * t * t * q + t ** 3;
+  for (let i = 0; i < 24; i++) { t = (lo + hi) / 2; at(x1, x2) < x ? lo = t : hi = t; }
+  return at(y1, y2);
+};
+const bob = (t, dur, mid) => {
+  const p = t / dur % 1, k = p < mid ? p / mid : (p - mid) / (1 - mid), e = bezier(k, .42, 0, .58, 1);
+  return p < mid ? -70 + 140 * e : 70 - 140 * e;
+};
+
+const round = GLASS.map(() => ({ from: 0, to: 0, at: -1e9, length: 1 }));
+const radius = (r, now) => r.from + (r.to - r.from) * bezier(Math.min(1, (now - r.at) / 1000 / r.length), .25, .1, .25, 1);
+let pointer = null, view = [0, 0, 1], dirty = true;
+addEventListener('pointermove', e => pointer = [e.clientX, e.clientY]);
+document.documentElement.addEventListener('pointerleave', () => pointer = null);
+addEventListener('resize', () => dirty = true);
+
+const uniform = { q: shapes.u('q'), view: final.u('view'), height: final.u('height'), scroll: final.u('scroll'), gain: slope.u('gain') };
+const frozen = new URLSearchParams(location.search).get('t');
+const start = performance.now();
+
+function frame() {
+  const now = performance.now(), t = frozen === null ? (now - start) / 1000 : +frozen, dpr = devicePixelRatio;
+  const w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr);
+  if (dirty || canvas.width !== w || canvas.height !== h) {
+    canvas.width = w; canvas.height = h; dirty = false;
+    const s = Math.max(w / 750, h / 500);
+    view = [(w - 750 * s) / 2, (h - 500 * s) / 2, s];
+  }
+  const centres = GLASS.map(([x, dur, mid]) => [x + 45, 245 + bob(t, dur, mid)]);
+  let hit = -1;
+  if (pointer) {
+    const x = (pointer[0] * dpr - view[0]) / view[2], y = (pointer[1] * dpr - view[1]) / view[2];
+    centres.forEach(([cx, cy], i) => {
+      const r = Math.min(45, radius(round[i], now)), dx = Math.abs(x - cx) - 45 + r, dy = Math.abs(y - cy) - 45 + r;
+      if (Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0) <= r) hit = i;
+    });
+  }
+  round.forEach((r, i) => {
+    const to = i === hit ? 55 : 0;
+    if (to === r.to) return;
+    const from = radius(r, now);
+    round[i] = { from, to, at: now, length: Math.max(.05, Math.abs(to - from) / 55) };
+  });
+  gl.useProgram(shapes.p);
+  gl.uniform3fv(uniform.q, centres.flatMap((c, i) => [...c, Math.min(45, radius(round[i], now))]));
+  draw(shapes, T.y);
+  pair(wide, T.y, T.shape);
+  pair(edge, T.shape, T.edge);
+  draw(grow[0], T.x, T.edge);
+  draw(grow[1], T.y, T.x);
+  pair(fine, T.y, T.fine);
+  pair(soft, T.y, T.soft);
+  gl.useProgram(slope.p);
+  gl.uniform1f(uniform.gain, 2 / view[2]);
+  draw(slope, T.y, T.fine);
+  pair(smoothSlope, T.y, T.slope);
+  gl.useProgram(final.p);
+  gl.uniform3f(uniform.view, ...view);
+  gl.uniform1f(uniform.height, h);
+  gl.uniform1f(uniform.scroll, t / 30 % 1 * LOOP);
+  draw(final, null, strip, blurred, T.edge, T.slope, T.fine, T.soft);
+  requestAnimationFrame(frame);
+}
+frame();
+</script>
+</html>
