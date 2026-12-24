@@ -4,6 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Liquid glass in SVG | Leonhard Breuer</title>
 <meta name="description" content="A liquid glass effect in pure SVG, optimised from an SVG filter demo.">
+<link rel="preload" as="image" href="/lab/liquid-glass-svg/blurred.jpg" fetchpriority="high">
 <style>html,body{margin:0;height:100%;background:#fff;overflow:hidden}body>svg{display:block;width:100vw;height:100vh}a{position:fixed;right:12px;bottom:10px;padding:4px 8px;border-radius:6px;background:#0009;color:#fff;font:12px/1.4 system-ui,sans-serif;text-decoration:none}a:hover{text-decoration:underline}</style>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 750 500" preserveAspectRatio="xMidYMid slice">
   <style>
@@ -56,11 +57,11 @@
 
       <feOffset x="85" y="25" width="582" height="438" in="SourceGraphic" dy="-420" result="photo"/>
       <feDisplacementMap in="photo" in2="SourceGraphic" scale="85" xChannelSelector="R" yChannelSelector="G"/>
-      <feColorMatrix values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0 1" result="red"/>
+      <feColorMatrix values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="red"/>
       <feDisplacementMap in="photo" in2="SourceGraphic" scale="80" xChannelSelector="R" yChannelSelector="G"/>
-      <feColorMatrix values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 0 1" result="green"/>
+      <feColorMatrix values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="green"/>
       <feDisplacementMap in="photo" in2="SourceGraphic" scale="75" xChannelSelector="R" yChannelSelector="G"/>
-      <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 0 1"/>
+      <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0"/>
       <feComposite in2="green" operator="arithmetic" k2="1" k3="1"/>
       <feComposite in2="red" operator="arithmetic" k2="1" k3="1" result="refraction"/>
 
